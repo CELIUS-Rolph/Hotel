@@ -339,12 +339,33 @@ class DatabaseManager:
     async def get_reservations(self, limit: int = 100) -> List[Reservation]:
         """Get all reservations"""
         reservations = await self.reservations_collection.find({}).sort("created_at", -1).limit(limit).to_list(limit)
+        # Convert string dates back to date objects
+        for reservation in reservations:
+            if isinstance(reservation.get('check_in'), str):
+                reservation['check_in'] = datetime.fromisoformat(reservation['check_in']).date()
+            if isinstance(reservation.get('check_out'), str):
+                reservation['check_out'] = datetime.fromisoformat(reservation['check_out']).date()
+            if isinstance(reservation.get('created_at'), str):
+                reservation['created_at'] = datetime.fromisoformat(reservation['created_at'])
+            if isinstance(reservation.get('updated_at'), str):
+                reservation['updated_at'] = datetime.fromisoformat(reservation['updated_at'])
         return [Reservation(**reservation) for reservation in reservations]
     
     async def get_reservation_by_id(self, reservation_id: str) -> Optional[Reservation]:
         """Get reservation by ID"""
         reservation = await self.reservations_collection.find_one({"id": reservation_id})
-        return Reservation(**reservation) if reservation else None
+        if reservation:
+            # Convert string dates back to date objects
+            if isinstance(reservation.get('check_in'), str):
+                reservation['check_in'] = datetime.fromisoformat(reservation['check_in']).date()
+            if isinstance(reservation.get('check_out'), str):
+                reservation['check_out'] = datetime.fromisoformat(reservation['check_out']).date()
+            if isinstance(reservation.get('created_at'), str):
+                reservation['created_at'] = datetime.fromisoformat(reservation['created_at'])
+            if isinstance(reservation.get('updated_at'), str):
+                reservation['updated_at'] = datetime.fromisoformat(reservation['updated_at'])
+            return Reservation(**reservation)
+        return None
     
     async def update_reservation_status(self, reservation_id: str, status: str) -> bool:
         """Update reservation status"""
