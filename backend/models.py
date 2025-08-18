@@ -1,28 +1,11 @@
 from pydantic import BaseModel, Field, EmailStr, validator
 from typing import List, Optional
 from datetime import datetime, date
-from bson import ObjectId
 import uuid
-
-class PyObjectId(ObjectId):
-    @classmethod
-    def __get_validators__(cls):
-        yield cls.validate
-
-    @classmethod
-    def validate(cls, v):
-        if not ObjectId.is_valid(v):
-            raise ValueError("Invalid objectid")
-        return ObjectId(v)
-
-    @classmethod
-    def __get_pydantic_json_schema__(cls, field_schema):
-        field_schema.update(type="string")
-        return field_schema
 
 # Room Models
 class Room(BaseModel):
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     price: int
     currency: str = "gdes"
@@ -33,11 +16,6 @@ class Room(BaseModel):
     available: bool = True
     room_number: str
     created_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        allow_population_by_field_name = True
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str}
 
 class RoomCreate(BaseModel):
     name: str
@@ -59,7 +37,7 @@ class ReservationCreate(BaseModel):
     room_type: str
     num_guests: int = Field(..., ge=1, le=10)
     special_requests: Optional[str] = Field(None, max_length=500)
-    language: str = Field(default="fr", regex="^(fr|en)$")
+    language: str = Field(default="fr", pattern="^(fr|en)$")
     
     @validator('check_out')
     def checkout_after_checkin(cls, v, values):
@@ -74,14 +52,14 @@ class ReservationCreate(BaseModel):
         return v
 
 class Reservation(BaseModel):
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     guest_name: str
     guest_email: EmailStr
     guest_phone: str
     check_in: date
     check_out: date
     room_type: str
-    room_id: PyObjectId
+    room_id: str
     num_guests: int
     special_requests: Optional[str]
     status: str = "pending"  # pending, confirmed, cancelled, completed
@@ -91,14 +69,9 @@ class Reservation(BaseModel):
     language: str = "fr"
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
-    class Config:
-        allow_population_by_field_name = True
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str, date: str, datetime: str}
 
 class ReservationUpdate(BaseModel):
-    status: Optional[str] = Field(None, regex="^(pending|confirmed|cancelled|completed)$")
+    status: Optional[str] = Field(None, pattern="^(pending|confirmed|cancelled|completed)$")
     special_requests: Optional[str] = Field(None, max_length=500)
 
 # Availability Models
@@ -142,16 +115,11 @@ class AvailabilityResponse(BaseModel):
 
 # Availability Calendar Model
 class RoomAvailability(BaseModel):
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
-    room_id: PyObjectId
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    room_id: str
     date: date
     available: bool = True
-    reserved_by: Optional[PyObjectId] = None
-    
-    class Config:
-        allow_population_by_field_name = True
-        arbitrary_types_allowed = True
-        json_encoders = {ObjectId: str, date: str}
+    reserved_by: Optional[str] = None
 
 # Response Models
 class ReservationResponse(BaseModel):
