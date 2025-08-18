@@ -1,9 +1,9 @@
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from datetime import datetime, date, timedelta
 from typing import List, Optional
-from bson import ObjectId
 import os
 import logging
+import uuid
 
 from models import (
     Room, RoomCreate, Reservation, ReservationCreate, 
@@ -43,6 +43,7 @@ class DatabaseManager:
         default_rooms = [
             # Chambres Standard (3 rooms)
             {
+                "id": str(uuid.uuid4()),
                 "name": "Chambre Standard",
                 "price": 2000,
                 "currency": "gdes",
@@ -55,6 +56,7 @@ class DatabaseManager:
                 "created_at": datetime.utcnow()
             },
             {
+                "id": str(uuid.uuid4()),
                 "name": "Chambre Standard",
                 "price": 2000,
                 "currency": "gdes", 
@@ -67,6 +69,7 @@ class DatabaseManager:
                 "created_at": datetime.utcnow()
             },
             {
+                "id": str(uuid.uuid4()),
                 "name": "Chambre Standard",
                 "price": 2000,
                 "currency": "gdes",
@@ -81,6 +84,7 @@ class DatabaseManager:
             
             # Chambres Supérieure (2 rooms)
             {
+                "id": str(uuid.uuid4()),
                 "name": "Chambre Supérieure",
                 "price": 2000,
                 "currency": "gdes",
@@ -93,6 +97,7 @@ class DatabaseManager:
                 "created_at": datetime.utcnow()
             },
             {
+                "id": str(uuid.uuid4()),
                 "name": "Chambre Supérieure",
                 "price": 2000,
                 "currency": "gdes",
@@ -107,6 +112,7 @@ class DatabaseManager:
             
             # Suite Présidentielle (1 room)
             {
+                "id": str(uuid.uuid4()),
                 "name": "Suite Présidentielle",
                 "price": 2000,
                 "currency": "gdes",
@@ -138,13 +144,14 @@ class DatabaseManager:
             for room in rooms:
                 # Check if entry already exists
                 existing = await self.availability_collection.find_one({
-                    "room_id": room["_id"],
+                    "room_id": room["id"],
                     "date": current_date
                 })
                 
                 if not existing:
                     availability_entries.append({
-                        "room_id": room["_id"],
+                        "id": str(uuid.uuid4()),
+                        "room_id": room["id"],
                         "date": current_date,
                         "available": True,
                         "reserved_by": None
@@ -163,7 +170,7 @@ class DatabaseManager:
     
     async def get_room_by_id(self, room_id: str) -> Optional[Room]:
         """Get room by ID"""
-        room = await self.rooms_collection.find_one({"_id": ObjectId(room_id)})
+        room = await self.rooms_collection.find_one({"id": room_id})
         return Room(**room) if room else None
     
     async def get_rooms_by_type(self, room_type: str) -> List[Room]:
@@ -204,7 +211,7 @@ class DatabaseManager:
                     
                     if is_available:
                         available_rooms.append(AvailableRoom(
-                            room_id=str(room.id),
+                            room_id=room.id,
                             name=room.name,
                             price=room.price,
                             currency=room.currency,
@@ -236,7 +243,7 @@ class DatabaseManager:
                 message=f"Error checking availability: {str(e)}"
             )
     
-    async def _is_room_available(self, room_id: ObjectId, check_in: date, check_out: date) -> bool:
+    async def _is_room_available(self, room_id: str, check_in: date, check_out: date) -> bool:
         """Check if a specific room is available for given date range"""
         current_date = check_in
         while current_date < check_out:
@@ -272,7 +279,7 @@ class DatabaseManager:
             
             # Select the first available room
             selected_room = availability.rooms[0]
-            room_id = ObjectId(selected_room.room_id)
+            room_id = selected_room.room_id
             
             # Calculate total nights and price
             total_nights = (reservation_data.check_out - reservation_data.check_in).days
@@ -296,8 +303,7 @@ class DatabaseManager:
             )
             
             # Insert reservation
-            result = await self.reservations_collection.insert_one(reservation.dict(by_alias=True))
-            reservation.id = result.inserted_id
+            result = await self.reservations_collection.insert_one(reservation.dict())
             
             # Block the dates in availability calendar
             await self._block_room_dates(room_id, reservation_data.check_in, reservation_data.check_out, reservation.id)
@@ -309,7 +315,7 @@ class DatabaseManager:
             logger.error(f"Error creating reservation: {e}")
             raise
     
-    async def _block_room_dates(self, room_id: ObjectId, check_in: date, check_out: date, reservation_id: ObjectId):
+    async def _block_room_dates(self, room_id: str, check_in: date, check_out: date, reservation_id: str):
         """Block room dates in availability calendar"""
         current_date = check_in
         while current_date < check_out:
@@ -327,13 +333,13 @@ class DatabaseManager:
     
     async def get_reservation_by_id(self, reservation_id: str) -> Optional[Reservation]:
         """Get reservation by ID"""
-        reservation = await self.reservations_collection.find_one({"_id": ObjectId(reservation_id)})
+        reservation = await self.reservations_collection.find_one({"id": reservation_id})
         return Reservation(**reservation) if reservation else None
     
     async def update_reservation_status(self, reservation_id: str, status: str) -> bool:
         """Update reservation status"""
         result = await self.reservations_collection.update_one(
-            {"_id": ObjectId(reservation_id)},
+            {"id": reservation_id},
             {"$set": {"status": status, "updated_at": datetime.utcnow()}}
         )
         return result.modified_count > 0
