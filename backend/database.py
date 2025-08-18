@@ -306,7 +306,14 @@ class DatabaseManager:
             )
             
             # Insert reservation
-            result = await self.reservations_collection.insert_one(reservation.dict())
+            reservation_dict = reservation.dict()
+            # Convert date objects to strings for MongoDB
+            reservation_dict['check_in'] = reservation_dict['check_in'].isoformat()
+            reservation_dict['check_out'] = reservation_dict['check_out'].isoformat()
+            reservation_dict['created_at'] = reservation_dict['created_at'].isoformat()
+            reservation_dict['updated_at'] = reservation_dict['updated_at'].isoformat()
+            
+            result = await self.reservations_collection.insert_one(reservation_dict)
             
             # Block the dates in availability calendar
             await self._block_room_dates(room_id, reservation_data.check_in, reservation_data.check_out, reservation.id)
