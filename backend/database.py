@@ -155,7 +155,7 @@ class DatabaseManager:
                     availability_entries.append({
                         "id": str(uuid.uuid4()),
                         "room_id": room_id,
-                        "date": current_date,
+                        "date": current_date.isoformat(),
                         "available": True,
                         "reserved_by": None
                     })
