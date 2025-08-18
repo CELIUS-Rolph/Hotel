@@ -323,7 +323,7 @@ class DatabaseManager:
         current_date = check_in
         while current_date < check_out:
             await self.availability_collection.update_one(
-                {"room_id": room_id, "date": current_date},
+                {"room_id": room_id, "date": current_date.isoformat()},
                 {"$set": {"available": False, "reserved_by": reservation_id}},
                 upsert=True
             )
