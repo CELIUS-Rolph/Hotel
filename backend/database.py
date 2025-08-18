@@ -148,7 +148,7 @@ class DatabaseManager:
                 # Check if entry already exists
                 existing = await self.availability_collection.find_one({
                     "room_id": room_id,
-                    "date": current_date
+                    "date": current_date.isoformat()
                 })
                 
                 if not existing:
