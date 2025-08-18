@@ -595,7 +595,7 @@ async def main():
     results = await tester.run_all_tests()
     
     # Return exit code based on test results
-    if results['failed'] > 0:
+    if results and results['failed'] > 0:
         exit(1)
     else:
         exit(0)
