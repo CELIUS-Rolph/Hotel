@@ -2,12 +2,12 @@ from fastapi import APIRouter, HTTPException, Depends, status
 from typing import List
 import logging
 
-from .models import (
+from models import (
     Room, Reservation, ReservationCreate, ReservationUpdate,
     AvailabilityCheck, AvailabilityResponse, ReservationResponse,
     StatusResponse
 )
-from .database import get_database, DatabaseManager
+from database import get_database, DatabaseManager
 
 logger = logging.getLogger(__name__)
 
