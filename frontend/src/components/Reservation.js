@@ -5,10 +5,11 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Calendar, Users, Phone, Mail, CheckCircle, Loader2 } from 'lucide-react';
+import { Calendar, Users, Phone, Mail, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
-import { mockData, checkAvailability, submitReservation } from '../mock';
+import { mockData } from '../mock';
 import { useToast } from '../hooks/use-toast';
+import { checkAvailability, createReservation } from '../services/api';
 
 const Reservation = () => {
   const { currentLanguage } = useLanguage();
@@ -27,6 +28,7 @@ const Reservation = () => {
   });
 
   const [loading, setLoading] = useState(false);
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
   const [availability, setAvailability] = useState(null);
 
   const handleInputChange = (field, value) => {
@@ -34,6 +36,11 @@ const Reservation = () => {
       ...prev,
       [field]: value
     }));
+    
+    // Reset availability when dates or room type change
+    if (['checkIn', 'checkOut', 'roomType'].includes(field)) {
+      setAvailability(null);
+    }
   };
 
   const handleCheckAvailability = async () => {
@@ -48,20 +55,45 @@ const Reservation = () => {
       return;
     }
 
-    setLoading(true);
+    setCheckingAvailability(true);
     try {
-      const result = await checkAvailability(formData.checkIn, formData.checkOut, formData.roomType);
+      const availabilityData = {
+        checkIn: formData.checkIn,
+        checkOut: formData.checkOut,
+        roomType: formData.roomType,
+        numGuests: formData.guests
+      };
+
+      const result = await checkAvailability(availabilityData);
       setAvailability(result);
-      toast({
-        title: currentLanguage === 'fr' ? "Disponibilité vérifiée" : "Availability checked",
-        description: currentLanguage === 'fr' 
-          ? "Chambre disponible pour ces dates" 
-          : "Room available for these dates"
-      });
+      
+      if (result.available && result.rooms.length > 0) {
+        toast({
+          title: currentLanguage === 'fr' ? "Disponibilité confirmée" : "Availability confirmed",
+          description: currentLanguage === 'fr' 
+            ? `${result.rooms.length} chambre(s) disponible(s)` 
+            : `${result.rooms.length} room(s) available`
+        });
+      } else {
+        toast({
+          title: currentLanguage === 'fr' ? "Aucune disponibilité" : "No availability",
+          description: result.message || (currentLanguage === 'fr' 
+            ? "Aucune chambre disponible pour ces dates" 
+            : "No rooms available for these dates"),
+          variant: "destructive"
+        });
+      }
     } catch (error) {
       console.error('Availability check error:', error);
+      toast({
+        title: currentLanguage === 'fr' ? "Erreur de vérification" : "Check error",
+        description: error.message || (currentLanguage === 'fr' 
+          ? "Erreur lors de la vérification de disponibilité" 
+          : "Error checking availability"),
+        variant: "destructive"
+      });
     } finally {
-      setLoading(false);
+      setCheckingAvailability(false);
     }
   };
 
@@ -79,38 +111,62 @@ const Reservation = () => {
       return;
     }
 
+    if (!availability || !availability.available) {
+      toast({
+        title: currentLanguage === 'fr' ? "Vérifiez la disponibilité" : "Check availability",
+        description: currentLanguage === 'fr' 
+          ? "Veuillez d'abord vérifier la disponibilité" 
+          : "Please check availability first",
+        variant: "destructive"
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      const reservation = await submitReservation(formData);
-      console.log('Reservation submitted:', reservation);
-      
-      toast({
-        title: currentLanguage === 'fr' ? "Réservation envoyée !" : "Reservation sent!",
-        description: currentLanguage === 'fr' 
-          ? "Nous vous contactons sous 24h pour confirmer" 
-          : "We will contact you within 24h to confirm"
-      });
+      const reservationRequest = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        checkIn: formData.checkIn,
+        checkOut: formData.checkOut,
+        roomType: formData.roomType,
+        guests: formData.guests,
+        specialRequests: formData.specialRequests,
+        language: currentLanguage
+      };
 
-      // Reset form
-      setFormData({
-        checkIn: '',
-        checkOut: '',
-        guests: '2',
-        roomType: '',
-        name: '',
-        email: '',
-        phone: '',
-        specialRequests: ''
-      });
-      setAvailability(null);
+      const result = await createReservation(reservationRequest);
+      
+      if (result.success) {
+        toast({
+          title: currentLanguage === 'fr' ? "Réservation confirmée!" : "Reservation confirmed!",
+          description: currentLanguage === 'fr' 
+            ? `Votre réservation #${result.reservation_id} a été créée avec succès` 
+            : `Your reservation #${result.reservation_id} has been created successfully`
+        });
+
+        // Reset form
+        setFormData({
+          checkIn: '',
+          checkOut: '',
+          guests: '2',
+          roomType: '',
+          name: '',
+          email: '',
+          phone: '',
+          specialRequests: ''
+        });
+        setAvailability(null);
+      }
       
     } catch (error) {
       console.error('Reservation error:', error);
       toast({
-        title: currentLanguage === 'fr' ? "Erreur" : "Error",
-        description: currentLanguage === 'fr' 
-          ? "Erreur lors de l'envoi, veuillez réessayer" 
-          : "Error sending reservation, please try again",
+        title: currentLanguage === 'fr' ? "Erreur de réservation" : "Reservation error",
+        description: error.message || (currentLanguage === 'fr' 
+          ? "Erreur lors de la création de la réservation" 
+          : "Error creating reservation"),
         variant: "destructive"
       });
     } finally {
@@ -143,8 +199,8 @@ const Reservation = () => {
             
             <p className="text-lg text-teal-600">
               {currentLanguage === 'fr' 
-                ? 'Remplissez le formulaire ci-dessous pour une réservation rapide et sécurisée.'
-                : 'Fill out the form below for a quick and secure reservation.'
+                ? 'Remplissez le formulaire ci-dessous pour une réservation en temps réel.'
+                : 'Fill out the form below for a real-time reservation.'
               }
             </p>
           </div>
@@ -172,6 +228,7 @@ const Reservation = () => {
                       value={formData.checkIn}
                       onChange={(e) => handleInputChange('checkIn', e.target.value)}
                       className="border-teal-200 focus:border-teal-500 focus:ring-teal-500"
+                      min={new Date().toISOString().split('T')[0]}
                     />
                   </div>
                   
@@ -186,6 +243,7 @@ const Reservation = () => {
                       value={formData.checkOut}
                       onChange={(e) => handleInputChange('checkOut', e.target.value)}
                       className="border-teal-200 focus:border-teal-500 focus:ring-teal-500"
+                      min={formData.checkIn || new Date().toISOString().split('T')[0]}
                     />
                   </div>
                   
@@ -233,19 +291,22 @@ const Reservation = () => {
                   <Button
                     type="button"
                     onClick={handleCheckAvailability}
-                    disabled={loading}
+                    disabled={checkingAvailability}
                     variant="outline"
                     className="border-teal-500 text-teal-600 hover:bg-teal-50"
                   >
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {checkingAvailability && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {currentLanguage === 'fr' ? 'Vérifier la Disponibilité' : 'Check Availability'}
                   </Button>
                   
                   {availability && (
-                    <div className="flex items-center space-x-2 text-green-600">
-                      <CheckCircle size={16} />
+                    <div className={`flex items-center space-x-2 ${availability.available ? 'text-green-600' : 'text-red-600'}`}>
+                      {availability.available ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
                       <span className="text-sm font-medium">
-                        {currentLanguage === 'fr' ? 'Disponible' : 'Available'} - {availability.price} {availability.currency}
+                        {availability.available && availability.rooms.length > 0
+                          ? `${currentLanguage === 'fr' ? 'Disponible' : 'Available'} - ${availability.rooms[0].total_price} ${availability.rooms[0].currency} (${availability.total_nights} ${currentLanguage === 'fr' ? 'nuits' : 'nights'})`
+                          : availability.message || (currentLanguage === 'fr' ? 'Non disponible' : 'Not available')
+                        }
                       </span>
                     </div>
                   )}
@@ -319,8 +380,8 @@ const Reservation = () => {
                 {/* Submit Button */}
                 <Button
                   type="submit"
-                  disabled={loading}
-                  className="w-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white py-4 text-lg font-bold rounded-lg shadow-lg hover:shadow-xl transition-all duration-300"
+                  disabled={loading || !availability?.available}
+                  className="w-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white py-4 text-lg font-bold rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
                   {reservationData.form.submit}
