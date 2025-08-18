@@ -5,7 +5,7 @@ from bson import ObjectId
 import os
 import logging
 
-from .models import (
+from models import (
     Room, RoomCreate, Reservation, ReservationCreate, 
     AvailabilityCheck, AvailableRoom, AvailabilityResponse,
     RoomAvailability
