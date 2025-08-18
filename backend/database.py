@@ -142,16 +142,19 @@ class DatabaseManager:
         
         while current_date <= end_date:
             for room in rooms:
+                # Use the correct field name for room ID
+                room_id = room.get("id") or str(room.get("_id"))
+                
                 # Check if entry already exists
                 existing = await self.availability_collection.find_one({
-                    "room_id": room["id"],
+                    "room_id": room_id,
                     "date": current_date
                 })
                 
                 if not existing:
                     availability_entries.append({
                         "id": str(uuid.uuid4()),
-                        "room_id": room["id"],
+                        "room_id": room_id,
                         "date": current_date,
                         "available": True,
                         "reserved_by": None
