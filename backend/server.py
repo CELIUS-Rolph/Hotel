@@ -7,8 +7,8 @@ import os
 import logging
 
 # Import our modules
-from .database import get_database
-from .routes import hotel_router
+from database import get_database
+from routes import hotel_router
 
 # Load environment variables
 ROOT_DIR = Path(__file__).parent
