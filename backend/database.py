@@ -252,7 +252,7 @@ class DatabaseManager:
         while current_date < check_out:
             availability = await self.availability_collection.find_one({
                 "room_id": room_id,
-                "date": current_date,
+                "date": current_date.isoformat(),
                 "available": False
             })
             
